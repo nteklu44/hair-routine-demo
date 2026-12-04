@@ -1,0 +1,1934 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hair Care Intake Survey &amp; Live JSON Profile Prototype</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+    code, pre { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace; }
+
+    /* Smooth looping animations for the "15-second visual checks" */
+    @keyframes floatBead {
+      0%, 100% { transform: translateY(0px) scale(1); opacity: 0.95; }
+      50% { transform: translateY(-2px) scale(1.06); opacity: 1; }
+    }
+    @keyframes soakIn {
+      0% { transform: translateY(-6px) scale(1); opacity: 0.95; }
+      65% { transform: translateY(4px) scale(1.25, 0.45); opacity: 0.35; }
+      100% { transform: translateY(4px) scale(1.3, 0.35); opacity: 0.15; }
+    }
+    @keyframes fingerSlide {
+      0%, 100% { transform: translateX(0px); }
+      50% { transform: translateX(26px); }
+    }
+    @keyframes wavePulse {
+      0%, 100% { transform: scaleY(1); }
+      50% { transform: scaleY(1.06); }
+    }
+    @keyframes partScan {
+      0%, 100% { opacity: 0.45; transform: translateX(-10px); }
+      50% { opacity: 1; transform: translateX(10px); }
+    }
+    .anim-bead { animation: floatBead 2.2s ease-in-out infinite; }
+    .anim-soak { animation: soakIn 2.2s ease-in-out infinite; }
+    .anim-finger { animation: fingerSlide 2.4s ease-in-out infinite; }
+    .anim-wave { animation: wavePulse 2.6s ease-in-out infinite; transform-origin: center; }
+    .anim-scan { animation: partScan 2.4s ease-in-out infinite; }
+
+    .drawer-content {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 0.28s ease;
+    }
+    .drawer-content.open {
+      grid-template-rows: 1fr;
+    }
+    .drawer-inner {
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+
+  <!-- Top Bar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-teal-700 text-white flex items-center justify-center font-semibold text-sm shrink-0">HC</div>
+        <div class="truncate">
+          <h1 class="text-sm sm:text-base font-semibold text-slate-900 truncate">Hair Care Routine &amp; AI Coach</h1>
+          <p class="text-xs text-slate-500 hidden sm:block">End-to-end interactive prototype: Quiz &rarr; Personalized Routine &rarr; Live AI Coach</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-view-switch" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition">
+          Skip to Routine Hub
+        </button>
+        <button id="btn-preset" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100 transition hidden sm:inline-flex">
+          Load Fine 4a Sample
+        </button>
+        <button id="btn-dev-json" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 transition">
+          Dev JSON
+        </button>
+        <button id="btn-reset" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition">
+          Reset
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- VIEW 1: 6-STEP ONBOARDING QUIZ -->
+  <main id="view-survey" class="max-w-3xl mx-auto px-4 sm:px-6 py-8">
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-5 sm:px-7 pt-5 pb-4 border-b border-slate-100">
+        <div class="flex items-center justify-between mb-3">
+          <span id="step-label" class="text-xs font-semibold uppercase tracking-wider text-teal-700">Step 1 of 6</span>
+          <span id="step-time" class="text-xs text-slate-500">~60 sec total</span>
+        </div>
+        <div id="step-pills" class="grid grid-cols-6 gap-1.5"></div>
+      </div>
+
+      <div id="survey-body" class="p-5 sm:p-7"></div>
+
+      <div class="px-5 sm:px-7 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-3">
+        <button id="btn-prev" type="button" class="px-4 py-2 text-sm font-medium rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none transition">
+          Back
+        </button>
+        <div class="text-xs text-slate-500 hidden sm:block" id="completion-hint"></div>
+        <button id="btn-next" type="button" class="px-5 py-2 text-sm font-semibold rounded-xl bg-teal-700 text-white hover:bg-teal-800 transition">
+          Next Step
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- VIEW 2: UNIFIED ROUTINE + SHELF + LIVE AI COACH + PROGRESS HUB -->
+  <main id="view-hub" class="hidden max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
+    <!-- Profile & Streak Banner -->
+    <div id="hub-profile-bar" class="mb-4 p-4 sm:px-6 bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3"></div>
+
+    <!-- Hub Sub-Navigation -->
+    <div class="mb-6 flex items-center gap-2">
+      <button id="subtab-routine" type="button" class="px-4 py-2 text-xs font-semibold rounded-xl bg-teal-700 text-white transition">
+        Routine &amp; AI Coach
+      </button>
+      <button id="subtab-progress" type="button" class="px-4 py-2 text-xs font-semibold rounded-xl bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition">
+        Progress, Streaks &amp; Video
+      </button>
+    </div>
+
+    <!-- Sub-view A: Routine & AI Coach -->
+    <div id="hub-sub-routine" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div id="hub-routine-col" class="lg:col-span-7 space-y-6"></div>
+
+      <aside class="lg:col-span-5 lg:sticky lg:top-24 bg-slate-900 text-slate-100 rounded-2xl border border-slate-800 shadow-sm overflow-hidden">
+        <div class="px-4 py-3.5 border-b border-slate-800 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-white">AI Hair Coach</h2>
+          </div>
+          <span class="text-[11px] text-slate-400">Adjusts your routine live</span>
+        </div>
+        <div id="hub-chat-panel" class="p-4 text-xs leading-relaxed"></div>
+      </aside>
+    </div>
+
+    <!-- Sub-view B: Gamified Progress Tracker, Photos & Video -->
+    <div id="hub-sub-progress" class="hidden space-y-6"></div>
+  </main>
+
+  <!-- Optional Developer JSON Modal -->
+  <div id="json-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 text-slate-100 rounded-2xl border border-slate-700 shadow-2xl max-w-2xl w-full overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between">
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">Live Profile &amp; Routine JSON</span>
+        <div class="flex items-center gap-2">
+          <button id="btn-copy" type="button" class="px-3 py-1 text-xs font-medium rounded-lg bg-teal-700 text-white hover:bg-teal-600 transition">Copy JSON</button>
+          <button id="btn-close-json" type="button" class="px-2.5 py-1 text-xs font-medium rounded-lg bg-slate-800 text-slate-300 hover:text-white transition">Close</button>
+        </div>
+      </div>
+      <div id="json-modal-body" class="p-5 max-h-[70vh] overflow-y-auto text-xs"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-medium shadow-lg border border-slate-700"></div>
+
+  <script>
+    // ---------- DATA & INITIAL STATE ----------
+    const PRODUCT_TYPES = {
+      clarifier: { label: "Clarifying / Detox Shampoo", tags: ["clarifying", "chelating"] },
+      moisturizing_shampoo: { label: "Moisturizing Shampoo", tags: ["gentle_cleanse", "moisture"] },
+      deep_conditioner: { label: "Conditioner / Deep Mask", tags: ["moisture", "protein_moderate"] },
+      leave_in: { label: "Leave-In / Hair Milk", tags: ["moisture", "lightweight"] },
+      heavy_butter: { label: "Heavy Cream / Raw Butter", tags: ["heavy_butter", "occlusive"] },
+      protein_treatment: { label: "Strong Protein / Bond Treatment", tags: ["protein_rich"] },
+      heat_protectant: { label: "Heat Protectant", tags: ["heat_protection", "silicone"] },
+      gel_mousse: { label: "Gel / Mousse / Edge Control", tags: ["hold", "buildup_prone"] }
+    };
+
+    const SEARCH_CATALOG = [
+      { product_id: "prod_cecred", name: "Cécred Clarifying Shampoo", category: "clarifier" },
+      { product_id: "prod_ouai_detox", name: "OUAI Detox Shampoo", category: "clarifier" },
+      { product_id: "prod_carols_wash", name: "Carol's Daughter Wash Day Delight", category: "moisturizing_shampoo" },
+      { product_id: "prod_briogeo", name: "Briogeo Don't Despair, Repair! Mask", category: "deep_conditioner" },
+      { product_id: "prod_amika_kure", name: "amika The Kure Intense Bond Repair Mask", category: "deep_conditioner" },
+      { product_id: "prod_olaplex3", name: "Olaplex No. 3 Hair Perfector", category: "protein_treatment" },
+      { product_id: "prod_k18_mask", name: "K18 Leave-In Molecular Repair Mask", category: "protein_treatment" },
+      { product_id: "prod_aphogee", name: "ApHogee Two-Step Protein Treatment", category: "protein_treatment" },
+      { product_id: "prod_shea", name: "Raw Whipped Shea Butter", category: "heavy_butter" },
+      { product_id: "prod_sheamoisture_smoothie", name: "SheaMoisture Curl Enhancing Smoothie", category: "heavy_butter" },
+      { product_id: "prod_camille_butter", name: "Camille Rose Almond Jai Twisting Butter", category: "heavy_butter" },
+      { product_id: "prod_mielle_oil", name: "Mielle Rosemary Mint Scalp & Hair Oil", category: "heavy_butter" },
+      { product_id: "prod_eco", name: "Eco Style Olive Oil Gel", category: "gel_mousse" },
+      { product_id: "prod_aunt_jackie", name: "Aunt Jackie's Flaxseed Don't Shrink Gel", category: "gel_mousse" },
+      { product_id: "prod_pattern_leavein", name: "PATTERN Leave-In Conditioner", category: "leave_in" },
+      { product_id: "prod_mizani_milk", name: "Mizani 25 Miracle Milk Leave-In", category: "leave_in" },
+      { product_id: "prod_colorwow", name: "Color Wow Dream Coat Supernatural Spray", category: "heat_protectant" },
+      { product_id: "prod_heat", name: "TRESemmé Thermal Creations Heat Tamer", category: "heat_protectant" }
+    ];
+
+    const QUICK_EXAMPLES = [
+      SEARCH_CATALOG[0],
+      SEARCH_CATALOG[3],
+      SEARCH_CATALOG[8],
+      SEARCH_CATALOG[12],
+      SEARCH_CATALOG[16],
+      SEARCH_CATALOG[14]
+    ];
+
+    function inferCategoryFromName(name) {
+      const n = name.toLowerCase();
+      if (n.includes("clarif") || n.includes("detox") || n.includes("chelat")) return "clarifier";
+      if (n.includes("shampoo")) return "moisturizing_shampoo";
+      if (n.includes("heat") || n.includes("thermal") || n.includes("dream coat")) return "heat_protectant";
+      if (n.includes("protein") || n.includes("olaplex") || n.includes("k18") || n.includes("bond")) return "protein_treatment";
+      if (n.includes("butter") || n.includes("smoothie") || n.includes("castor") || n.includes("shea")) return "heavy_butter";
+      if (n.includes("gel") || n.includes("mousse") || n.includes("edge") || n.includes("foam")) return "gel_mousse";
+      if (n.includes("mask") || n.includes("deep")) return "deep_conditioner";
+      return "leave_in";
+    }
+
+    function makeProduct(id, name, category) {
+      const meta = PRODUCT_TYPES[category] || PRODUCT_TYPES.leave_in;
+      return {
+        product_id: id,
+        name: name,
+        category: category,
+        category_label: meta.label,
+        key_actives_tags: [...meta.tags],
+        status: "active"
+      };
+    }
+
+    function createDefaultState() {
+      return {
+        viewMode: "survey",
+        hubSubTab: "routine",
+        currentStep: 1,
+        openDrawers: {},
+        openRoutineSteps: {},
+        moistureFocus: false,
+        streak: 3,
+        checkinScore: 5,
+        checkinTags: ["Soft & defined"],
+        progressPhotos: [],
+        videoPlaying: false,
+        videoUrl: null,
+        chatMessages: [
+          {
+            role: "assistant",
+            text: "Hi! I'm your Hair Care Coach. I can see your live profile, shelf products, and routine. Ask me about a product you have in mind or tell me how your hair is feeling to adjust your routine in real time.",
+            badge: null,
+            productCard: null
+          }
+        ],
+        user_profile: {
+          user_id: "usr_demo_01",
+          hair_characteristics: {
+            curl_pattern: "4a",
+            curl_confidence: "estimated",
+            strand_width: "fine",
+            density: "medium",
+            porosity: "medium",
+            scalp_type: "balanced"
+          },
+          history_and_state: {
+            chemical_history: ["none"],
+            typical_styles: ["wash_and_go", "twist_braid_out"],
+            climate: "balanced",
+            water_type: "hard_water"
+          },
+          goals_and_flags: {
+            primary_goals: ["length_retention", "reduce_breakage"],
+            concerns: ["dry_ends"],
+            medical_red_flags: false
+          }
+        },
+        wash_cycle_days: 8,
+        product_shelf: [
+          makeProduct("prod_cecred", "Cécred Clarifying Shampoo", "clarifier"),
+          makeProduct("prod_briogeo", "Briogeo Don't Despair, Repair! Mask", "deep_conditioner")
+        ],
+        recent_outcome_logs: [
+          { date: "2026-12-02", products_used: ["prod_cecred", "prod_briogeo"], good_hair_day_score: 5, notes: "Soft, defined, minimal shedding" }
+        ]
+      };
+    }
+
+    let state = createDefaultState();
+
+    const STEP_TITLES = [
+      "Goals & Concerns",
+      "Curl Pattern",
+      "Strand Width",
+      "Hair Density",
+      "Porosity & History",
+      "Styles & Shelf"
+    ];
+
+    // Evaluate each shelf item against the user's profile ("Keep using" vs "Flagged")
+    function evaluateShelfItem(item) {
+      const hc = state.user_profile.hair_characteristics;
+      const hs = state.user_profile.history_and_state;
+      const tags = item.key_actives_tags || [];
+      const hasClarifier = state.product_shelf.some(x => (x.key_actives_tags || []).includes("clarifying"));
+
+      if (tags.includes("heavy_butter") && hc.strand_width === "fine") {
+        return {
+          fit: "flagged",
+          reason: "Heavy butter/cream can weigh down fine " + hc.curl_pattern + " strands and cause buildup. Swap for a lighter milk or mist."
+        };
+      }
+      if (tags.includes("protein_rich") && hc.porosity === "low") {
+        return {
+          fit: "flagged",
+          reason: "Strong protein on low-porosity hair can feel stiff or brittle. Use sparingly (every 4–6 weeks) or swap for moisture-first care."
+        };
+      }
+      if ((tags.includes("buildup_prone") || tags.includes("silicone")) && !hasClarifier) {
+        return {
+          fit: "flagged",
+          reason: "Can leave residue over time—keep it, but pair with a monthly clarifying shampoo."
+        };
+      }
+      if (tags.includes("clarifying")) {
+        return {
+          fit: "keep",
+          reason: hs.water_type === "hard_water"
+            ? "Keep! Essential monthly reset for hard-water mineral buildup."
+            : "Keep for your monthly scalp & product-buildup reset."
+        };
+      }
+      if (tags.includes("heat_protection")) {
+        return hs.typical_styles.includes("silk_press_blowout")
+          ? { fit: "keep", reason: "Keep! Essential before blow-drying or silk pressing." }
+          : { fit: "keep", reason: "Keep on hand for occasional heat styling." };
+      }
+      return {
+        fit: "keep",
+        reason: "Good fit for your " + hc.strand_width + " / " + hc.porosity + "-porosity profile."
+      };
+    }
+
+    // ---------- ROUTINE & CONFLICT ENGINE ----------
+    function buildRoutineAndConflicts() {
+      const p = state.user_profile;
+      const hc = p.hair_characteristics;
+      const hs = p.history_and_state;
+      const shelf = state.product_shelf;
+      const conflicts = [];
+
+      // Per-item shelf evaluations
+      shelf.forEach(item => {
+        const ev = evaluateShelfItem(item);
+        if (ev.fit === "flagged") {
+          conflicts.push({
+            severity: "warning",
+            title: "Flagged: " + item.name,
+            detail: ev.reason
+          });
+        }
+      });
+
+      // Missing essentials checks
+      const hasClarifier = shelf.some(x => x.key_actives_tags.includes("clarifying"));
+      if (hs.water_type === "hard_water" && !hasClarifier) {
+        conflicts.push({
+          severity: "info",
+          title: "Missing hard-water clarifier",
+          detail: "Hard water minerals can make hair feel dry or coated. Add a monthly chelating/clarifying shampoo."
+        });
+      }
+
+      const hasHeatProtectant = shelf.some(x => x.key_actives_tags.includes("heat_protection"));
+      if (hs.typical_styles.includes("silk_press_blowout") && !hasHeatProtectant) {
+        conflicts.push({
+          severity: "warning",
+          title: "Heat protectant missing",
+          detail: "You selected Silk Press / Blowout as a go-to style, but no heat protectant is on your shelf."
+        });
+      }
+
+      const proteinCount = shelf.filter(x => x.key_actives_tags.some(t => t.startsWith("protein_"))).length;
+      if (proteinCount >= 2) {
+        conflicts.push({
+          severity: "warning",
+          title: "Multiple protein products on shelf",
+          detail: "Avoid stacking protein-heavy masks and treatments in the same wash week to prevent stiffness."
+        });
+      }
+
+      if (p.goals_and_flags.medical_red_flags) {
+        conflicts.push({
+          severity: "alert",
+          title: "Dermatologist check recommended",
+          detail: "Sudden shedding, patchy loss, or scalp pain should be evaluated by a board-certified dermatologist rather than treated solely with topical products."
+        });
+      }
+
+      // Build dynamic routine steps
+      const steps = [];
+      let order = 1;
+      const styles = hs.typical_styles;
+
+      steps.push({
+        step_id: "stp_" + order,
+        step_order: order++,
+        phase: "cleanse",
+        cadence: "monthly",
+        action: hs.water_type === "hard_water"
+          ? "Chelating/clarifying wash to strip hard-water minerals and styling buildup"
+          : "Clarify scalp and reset strands",
+        why_for_your_hair: hs.water_type === "hard_water"
+          ? "Removes mineral deposits that block moisture on " + hc.porosity + "-porosity strands."
+          : "Clears residue so conditioners and stylers absorb evenly.",
+        detailed_instructions: [
+          "Saturate hair completely with warm water for 60 seconds before applying cleanser.",
+          "Part into 4 sections and massage cleanser into the scalp with fingertips (avoid rough piling of ends).",
+          "Let lather glide down the length as you rinse thoroughly for 1–2 minutes."
+        ],
+        assigned_product_id: shelf.find(x => x.key_actives_tags.includes("clarifying"))?.product_id || null,
+        stylist_alternative: null
+      });
+
+      steps.push({
+        step_id: "stp_" + order,
+        step_order: order++,
+        phase: "treat",
+        cadence: hc.porosity === "high" || hs.chemical_history.some(c => c !== "none") ? "biweekly" : "monthly",
+        action: state.moistureFocus
+          ? "15-min pure moisture mask (protein paused while hair feels stiff/brittle)"
+          : (hc.strand_width === "fine"
+              ? "15-min balanced protein-moisture mask (rinse thoroughly to avoid heaviness)"
+              : "15-min deep conditioning treatment with gentle heat"),
+        why_for_your_hair: "Balances strength and elasticity for " + hc.strand_width + " strands without over-softening.",
+        detailed_instructions: [
+          "Squeeze out excess water so the mask doesn't slide off the hair shaft.",
+          "Apply from mid-lengths to ends in 4–6 sections and detangle gently with a wide-tooth comb or brush.",
+          hc.porosity === "low" ? "Cover with a plastic cap + warm towel for 15 minutes to help the cuticle lift." : "Leave on for 10–15 minutes under a shower cap.",
+          "Rinse with cool-to-lukewarm water until strands feel smooth with zero slimy residue."
+        ],
+        assigned_product_id: shelf.find(x => x.category === "deep_conditioner" || x.category === "protein_treatment")?.product_id || null,
+        stylist_alternative: "In-salon steam hydration & bond-repair treatment"
+      });
+
+      if (styles.includes("wash_and_go") || styles.includes("twist_braid_out")) {
+        steps.push({
+          step_id: "stp_" + order,
+          step_order: order++,
+          phase: "style_daily",
+          cadence: "every_wash",
+          action: (hc.strand_width === "fine"
+            ? "Layer water-based leave-in + lightweight gel/foam"
+            : "Layer leave-in conditioner + curl cream or gel") +
+            (hs.climate === "humid" ? " (use anti-humidity hold for frizz control)" : ""),
+          why_for_your_hair: hc.strand_width === "fine"
+            ? "Lightweight layering gives definition and hold without collapsing fine " + hc.curl_pattern + " curls."
+            : "Seals moisture into " + hc.porosity + "-porosity hair for multi-day definition.",
+          detailed_instructions: [
+            "Work on soaking-wet or damp hair in small sections so every strand gets even slip.",
+            "Rake or smooth in leave-in first, then follow with your styler using praying hands.",
+            "Hover-diffuse on low/medium heat or air-dry completely before fluffing roots to minimize frizz."
+          ],
+          assigned_product_id: shelf.find(x => x.category === "leave_in" || x.category === "gel_mousse")?.product_id || null,
+          stylist_alternative: "Wash-and-go or twist-out set by a local curl specialist"
+        });
+      }
+
+      if (styles.includes("ponytail_puff_bun")) {
+        steps.push({
+          step_id: "stp_" + order,
+          step_order: order++,
+          phase: "tension_care",
+          cadence: "between_washes",
+          action: "Use snag-free bands, vary part placement, and avoid heavy edge-gel buildup on fine edges",
+          why_for_your_hair: "Protects your hairline and crown from mechanical breakage on " + hc.strand_width + " strands.",
+          detailed_instructions: [
+            "Mist dry sections lightly with water before brushing or smoothing into a puff or bun.",
+            "Use a satin scrunchie or seamless band—never double-loop tight elastics.",
+            "Take the style down at night and sleep in a satin bonnet or on a silk pillowcase."
+          ],
+          assigned_product_id: null,
+          stylist_alternative: null
+        });
+      }
+
+      if (styles.includes("silk_press_blowout")) {
+        steps.push({
+          step_id: "stp_" + order,
+          step_order: order++,
+          phase: "heat_protect",
+          cadence: "heat_days",
+          action: "Apply thermal protectant on damp sections before blow-dry or silk press",
+          why_for_your_hair: "Shields " + hc.strand_width + " cuticles from thermal protein loss and split ends.",
+          detailed_instructions: [
+            "Apply heat protectant evenly on damp hair before tension blow-drying on medium heat.",
+            "Keep flat-iron temperatures conservative (350–380°F for fine hair; 1–2 slow passes max with the chase method).",
+            "Wrap hair at night and avoid adding water-heavy creams until your next wash day."
+          ],
+          assigned_product_id: shelf.find(x => x.key_actives_tags.includes("heat_protection"))?.product_id || null,
+          stylist_alternative: "Professional silk press & trim"
+        });
+      }
+
+      if (styles.includes("protective_style")) {
+        steps.push({
+          step_id: "stp_" + order,
+          step_order: order++,
+          phase: "protective_care",
+          cadence: "every_2_3_days",
+          action: "Mist braids/twists lightly and cleanse scalp along parts on wash day",
+          why_for_your_hair: "Keeps your scalp clean and prevents dry, brittle roots while tucked away.",
+          detailed_instructions: [
+            "Dilute shampoo in an applicator bottle with water and apply directly along scalp parts.",
+            "Squeeze suds gently without rough scrubbing, rinse thoroughly, and pat dry with a microfiber towel.",
+            "Lightly mist length every 2–3 days and keep styles in for 4–6 weeks max to avoid matting."
+          ],
+          assigned_product_id: shelf.find(x => x.category === "leave_in")?.product_id || null,
+          stylist_alternative: "In-salon braid/loc detox & scalp refresh"
+        });
+      }
+
+      return {
+        routine_plan: {
+          wash_cycle_days: state.wash_cycle_days,
+          next_trim_date: "2027-01-22",
+          steps
+        },
+        conflicts
+      };
+    }
+
+    function getExportJSON() {
+      const { routine_plan, conflicts } = buildRoutineAndConflicts();
+      return {
+        user_profile: state.user_profile,
+        product_shelf: state.product_shelf,
+        routine_plan,
+        active_conflict_flags: conflicts,
+        recent_outcome_logs: state.recent_outcome_logs
+      };
+    }
+
+    // ---------- 15-SECOND DRAWER VISUALS ----------
+    function renderDrawer(id, title, bullets, svgMarkup, extraNote) {
+      const isOpen = !!state.openDrawers[id];
+      return `
+        <div class="mt-4 rounded-xl border border-teal-200 bg-teal-50/60 overflow-hidden">
+          <button type="button" data-drawer-toggle="${id}" class="w-full px-4 py-2.5 flex items-center justify-between text-left text-xs font-semibold text-teal-900 hover:bg-teal-100/60 transition">
+            <span class="flex items-center gap-2">
+              <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-teal-700 text-white text-[11px]">?</span>
+              Not sure? Check in 15 seconds: ${title}
+            </span>
+            <span class="text-teal-700 font-bold text-sm">${isOpen ? "−" : "+"}</span>
+          </button>
+          <div class="drawer-content ${isOpen ? "open" : ""}">
+            <div class="drawer-inner">
+              <div class="px-4 pb-4 pt-1 border-t border-teal-100 grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+                <div class="sm:col-span-5 bg-white rounded-lg border border-teal-100 p-2 flex items-center justify-center">
+                  ${svgMarkup}
+                </div>
+                <div class="sm:col-span-7 text-xs text-slate-700 space-y-1.5">
+                  ${bullets.map(b => `<p class="leading-relaxed">• ${b}</p>`).join("")}
+                  ${extraNote ? `<p class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-2.5 py-1.5 mt-1">${extraNote}</p>` : ""}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    const SVG_CURL = `
+      <svg viewBox="0 0 180 90" class="w-full h-24" aria-label="Wet strand curl pattern guide">
+        <text x="22" y="16" font-size="9" fill="#475569" font-weight="600">Straight</text>
+        <line x1="36" y1="24" x2="36" y2="80" stroke="#0F766E" stroke-width="2.5" stroke-linecap="round"/>
+        <text x="72" y="16" font-size="9" fill="#475569" font-weight="600">Wave</text>
+        <path class="anim-wave" d="M84 24 Q94 38 84 52 T84 80" fill="none" stroke="#0F766E" stroke-width="2.5" stroke-linecap="round"/>
+        <text x="124" y="16" font-size="9" fill="#475569" font-weight="600">Coil</text>
+        <path class="anim-wave" d="M135 24 C146 28 124 36 135 42 C146 48 124 56 135 62 C146 68 124 76 135 80" fill="none" stroke="#0F766E" stroke-width="2.5" stroke-linecap="round"/>
+      </svg>`;
+
+    const SVG_FINGER = `
+      <svg viewBox="0 0 180 90" class="w-full h-24" aria-label="Finger roll strand width test">
+        <line x1="20" y1="45" x2="160" y2="45" stroke="#0F766E" stroke-width="2" stroke-dasharray="3 2"/>
+        <g class="anim-finger">
+          <rect x="52" y="22" width="44" height="18" rx="9" fill="#FDBA74" stroke="#9A3412" stroke-width="1.2"/>
+          <rect x="52" y="50" width="44" height="18" rx="9" fill="#FED7AA" stroke="#9A3412" stroke-width="1.2"/>
+        </g>
+        <text x="90" y="84" font-size="9" fill="#475569" text-anchor="middle">Roll 1 clean strand between fingers</text>
+      </svg>`;
+
+    const SVG_DENSITY = `
+      <svg viewBox="0 0 210 96" class="w-full h-24" aria-label="Scalp part visibility density check">
+        <circle cx="38" cy="38" r="22" fill="#94A3B8"/>
+        <rect x="33" y="16" width="10" height="44" rx="5" fill="#F8FAFC"/>
+        <text x="38" y="75" font-size="10" font-weight="600" fill="#0F172A" text-anchor="middle">Low</text>
+        <text x="38" y="87" font-size="8.5" fill="#475569" text-anchor="middle">Wide scalp</text>
+
+        <circle cx="105" cy="38" r="22" fill="#475569"/>
+        <rect x="102.5" y="16" width="5" height="44" rx="2.5" fill="#F8FAFC"/>
+        <text x="105" y="75" font-size="10" font-weight="600" fill="#0F172A" text-anchor="middle">Medium</text>
+        <text x="105" y="87" font-size="8.5" fill="#475569" text-anchor="middle">Thin part</text>
+
+        <circle cx="172" cy="38" r="22" fill="#1E293B"/>
+        <rect x="171" y="16" width="2" height="44" rx="1" fill="#E2E8F0"/>
+        <text x="172" y="75" font-size="10" font-weight="600" fill="#0F172A" text-anchor="middle">High</text>
+        <text x="172" y="87" font-size="8.5" fill="#475569" text-anchor="middle">Barely visible</text>
+      </svg>`;
+
+    const SVG_MIST = `
+      <svg viewBox="0 0 180 90" class="w-full h-24" aria-label="Mist porosity test">
+        <line x1="16" y1="54" x2="80" y2="54" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+        <circle class="anim-bead" cx="48" cy="46" r="6" fill="#0EA5E9"/>
+        <text x="48" y="76" font-size="9" fill="#475569" text-anchor="middle">Beads up = Low</text>
+
+        <line x1="100" y1="54" x2="164" y2="54" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+        <circle class="anim-soak" cx="132" cy="46" r="6" fill="#0EA5E9"/>
+        <text x="132" y="76" font-size="9" fill="#475569" text-anchor="middle">Soaks fast = High</text>
+      </svg>`;
+
+    // ---------- STEP RENDERERS ----------
+    function renderSurveyStep() {
+      const s = state.currentStep;
+      const p = state.user_profile;
+      const hc = p.hair_characteristics;
+      const hs = p.history_and_state;
+      const gf = p.goals_and_flags;
+
+      document.getElementById("step-label").textContent = `Step ${s} of 6 — ${STEP_TITLES[s - 1]}`;
+      document.getElementById("btn-prev").disabled = (s === 1);
+      document.getElementById("btn-next").textContent = (s === 6) ? "Build My Routine →" : "Next Step";
+
+      // Pills
+      document.getElementById("step-pills").innerHTML = STEP_TITLES.map((t, idx) => {
+        const num = idx + 1;
+        const active = num === s;
+        const done = num < s;
+        const cls = active
+          ? "bg-teal-700 text-white"
+          : done
+            ? "bg-teal-100 text-teal-800 hover:bg-teal-200"
+            : "bg-slate-100 text-slate-500 hover:bg-slate-200";
+        return `<button type="button" data-goto-step="${num}" title="${t}" class="h-2 sm:h-7 rounded-full text-[11px] font-medium transition flex items-center justify-center ${cls}">
+          <span class="hidden sm:inline">${num}. ${t.split(" ")[0]}</span>
+        </button>`;
+      }).join("");
+
+      const body = document.getElementById("survey-body");
+
+      if (s === 1) {
+        const goalOpts = [
+          ["length_retention", "Length retention"],
+          ["reduce_breakage", "Reduce breakage"],
+          ["heat_damage_repair", "Heat damage repair"],
+          ["moisture_frizz", "Moisture & frizz control"],
+          ["scalp_balance", "Scalp balance"],
+          ["curl_definition", "Curl definition & volume"]
+        ];
+        const concernOpts = [
+          ["single_strand_knots", "Single-strand knots"],
+          ["dry_ends", "Dry or split ends"],
+          ["buildup_flaking", "Product buildup / flaking"],
+          ["shedding_scalp_pain", "Sudden shedding or scalp pain"]
+        ];
+        body.innerHTML = `
+          <h2 class="text-xl font-bold text-slate-900 mb-1">What are you optimizing for?</h2>
+          <p class="text-sm text-slate-600 mb-5">Pick your main goals and any current pain points so the routine prioritizes what matters first.</p>
+
+          <div class="mb-5">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Primary Goals (multi-select)</label>
+            <div class="flex flex-wrap gap-2">
+              ${goalOpts.map(([val, lbl]) => {
+                const active = gf.primary_goals.includes(val);
+                return `<button type="button" data-toggle-goal="${val}" class="px-3.5 py-2 rounded-xl text-xs font-medium border transition ${active ? "bg-teal-700 text-white border-teal-700" : "bg-white text-slate-700 border-slate-200 hover:border-teal-400"}">${lbl}</button>`;
+              }).join("")}
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Current Concerns</label>
+            <div class="flex flex-wrap gap-2">
+              ${concernOpts.map(([val, lbl]) => {
+                const active = gf.concerns.includes(val);
+                return `<button type="button" data-toggle-concern="${val}" class="px-3.5 py-2 rounded-xl text-xs font-medium border transition ${active ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-700 border-slate-200 hover:border-slate-400"}">${lbl}</button>`;
+              }).join("")}
+            </div>
+          </div>
+
+          ${gf.medical_red_flags ? `
+            <div class="mt-4 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900">
+              <strong>Safety note:</strong> Sudden patchy shedding or scalp pain can signal an underlying scalp condition. This app will help with gentle care, but we'll recommend checking in with a board-certified dermatologist.
+            </div>` : ""}
+        `;
+      } else if (s === 2) {
+        const patterns = [
+          ["1a-1c", "Straight (1a–1c)", "Lies flat from root to tip with little to no bend"],
+          ["2a-2c", "Wavy (2a–2c)", "Forms loose S-shaped bends when wet and air-dried"],
+          ["3a-3c", "Curly (3a–3c)", "Forms defined loops or springy ringlets"],
+          ["4a", "Coily — Defined (4a)", "Tight S-pattern coils about the width of a crochet needle"],
+          ["4b-4c", "Tightly Coiled (4b–4c)", "Z-shaped bends or very tight coils with high shrinkage"]
+        ];
+        body.innerHTML = `
+          <h2 class="text-xl font-bold text-slate-900 mb-1">What does your hair look like soaking wet?</h2>
+          <p class="text-sm text-slate-600 mb-4">Skip guessing codes if you're unsure—just pick the closest shape or check in 15 seconds below.</p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            ${patterns.map(([val, title, desc]) => {
+              const active = hc.curl_pattern === val;
+              return `<button type="button" data-set-curl="${val}" class="p-3.5 rounded-xl border text-left transition ${active ? "border-teal-700 bg-teal-50/70 ring-1 ring-teal-700" : "border-slate-200 hover:border-teal-300 bg-white"}">
+                <div class="text-sm font-semibold text-slate-900">${title}</div>
+                <div class="text-xs text-slate-500 mt-0.5">${desc}</div>
+              </button>`;
+            }).join("")}
+          </div>
+
+          <label class="mt-4 inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+            <input id="chk-curl-est" type="checkbox" ${hc.curl_confidence === "estimated" ? "checked" : ""} class="rounded border-slate-300 text-teal-700 focus:ring-teal-600" />
+            I'm estimating this—remind the AI coach to help me confirm later
+          </label>
+
+          ${renderDrawer(
+            "curl",
+            "Wet-Strand Pattern Check",
+            [
+              "Look at a small section of <strong>clean, soaking-wet hair</strong> with zero product.",
+              "Notice if it hangs flat (Straight), bends in an S (Wavy), spirals into loops (Curly), or springs tightly (Coily)."
+            ],
+            SVG_CURL
+          )}
+        `;
+      } else if (s === 3) {
+        const widths = [
+          ["fine", "Fine", "Silky/thin individual strands; easily weighed down by heavy creams or raw butters."],
+          ["medium", "Medium", "Most common; holds styles well and tolerates a mix of milks and creams."],
+          ["coarse", "Coarse", "Thick, sturdy individual strands; handles rich butters and oils without feeling greasy."]
+        ];
+        body.innerHTML = `
+          <h2 class="text-xl font-bold text-slate-900 mb-1">How thick is a single strand?</h2>
+          <p class="text-sm text-slate-600 mb-4">Strand width determines product weight—two people with 4a hair can need totally different formulas if one has fine strands and the other coarse.</p>
+
+          <div class="space-y-2.5">
+            ${widths.map(([val, title, desc]) => {
+              const active = hc.strand_width === val;
+              return `<button type="button" data-set-width="${val}" class="w-full p-3.5 rounded-xl border text-left transition ${active ? "border-teal-700 bg-teal-50/70 ring-1 ring-teal-700" : "border-slate-200 hover:border-teal-300 bg-white"}">
+                <div class="text-sm font-semibold text-slate-900">${title}</div>
+                <div class="text-xs text-slate-500 mt-0.5">${desc}</div>
+              </button>`;
+            }).join("")}
+          </div>
+
+          ${renderDrawer(
+            "width",
+            "10-Second Finger-Roll Test",
+            [
+              "Take <strong>one clean, dry shed strand</strong> and roll it gently between your thumb and index finger.",
+              "If you barely feel it, pick <strong>Fine</strong>. If you feel it clearly, pick <strong>Medium</strong>. If it feels wiry or strong, pick <strong>Coarse</strong>."
+            ],
+            SVG_FINGER
+          )}
+        `;
+      } else if (s === 4) {
+        const densities = [
+          ["low", "Low Density", "Scalp shows easily through dry hair; benefits from lightweight volume.", 1],
+          ["medium", "Medium Density", "Some scalp shows along parts; balanced product amount.", 2],
+          ["high", "High Density", "Hair is tightly packed; works best when washed and styled in sections.", 3]
+        ];
+        body.innerHTML = `
+          <h2 class="text-xl font-bold text-slate-900 mb-1">How much hair do you have overall?</h2>
+          <p class="text-sm text-slate-600 mb-4">Density measures how closely packed your hair is—not how thick each strand feels.</p>
+
+          <div class="space-y-2.5">
+            ${densities.map(([val, title, desc, level]) => {
+              const active = hc.density === val;
+              const dots = [1, 2, 3].map(n =>
+                `<span class="w-2 h-2 rounded-full ${n <= level ? (active ? "bg-teal-700" : "bg-slate-700") : "bg-slate-200"}"></span>`
+              ).join("");
+              return `<button type="button" data-set-density="${val}" class="w-full p-3.5 rounded-xl border text-left transition flex items-center justify-between gap-4 ${active ? "border-teal-700 bg-teal-50/70 ring-1 ring-teal-700" : "border-slate-200 hover:border-teal-300 bg-white"}">
+                <div>
+                  <div class="text-sm font-semibold text-slate-900">${title}</div>
+                  <div class="text-xs text-slate-500 mt-0.5">${desc}</div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0" aria-hidden="true">${dots}</div>
+              </button>`;
+            }).join("")}
+          </div>
+
+          ${renderDrawer(
+            "density",
+            "10-Second Part Check",
+            [
+              "Part dry hair down the middle under bright bathroom light.",
+              "Wide strip of scalp = <strong>Low</strong>; narrow line = <strong>Medium</strong>; have to push hair aside to see scalp = <strong>High</strong>."
+            ],
+            SVG_DENSITY
+          )}
+        `;
+      } else if (s === 5) {
+        const chems = [
+          ["none", "None / Virgin"],
+          ["color_bleach", "Color or Bleach"],
+          ["relaxer_texturizer", "Relaxer or Texturizer"],
+          ["keratin_smoothing", "Keratin / Smoothing"]
+        ];
+        const porosities = [
+          ["low", "Low Porosity", "Water beads up; takes forever to get wet and forever to air-dry."],
+          ["medium", "Medium Porosity", "Absorbs water steadily and holds moisture well."],
+          ["high", "High Porosity", "Soaks up water instantly and dries fast; often feels frizzy or rough."],
+          ["mixed", "Mixed (Roots vs. Ends)", "Healthy roots, more porous/damaged ends from heat or color."]
+        ];
+        body.innerHTML = `
+          <h2 class="text-xl font-bold text-slate-900 mb-1">Porosity &amp; Chemical / Heat History</h2>
+          <p class="text-sm text-slate-600 mb-4">Porosity tells us how quickly your hair absorbs and loses moisture—and chemical or heat history shifts it over time.</p>
+
+          <div class="mb-5">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Chemical History</label>
+            <div class="flex flex-wrap gap-2">
+              ${chems.map(([val, lbl]) => {
+                const active = hs.chemical_history.includes(val);
+                return `<button type="button" data-toggle-chem="${val}" class="px-3 py-1.5 rounded-xl text-xs font-medium border transition ${active ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-700 border-slate-200 hover:border-slate-400"}">${lbl}</button>`;
+              }).join("")}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            ${porosities.map(([val, title, desc]) => {
+              const active = hc.porosity === val;
+              return `<button type="button" data-set-porosity="${val}" class="p-3 rounded-xl border text-left transition ${active ? "border-teal-700 bg-teal-50/70 ring-1 ring-teal-700" : "border-slate-200 hover:border-teal-300 bg-white"}">
+                <div class="text-sm font-semibold text-slate-900">${title}</div>
+                <div class="text-xs text-slate-500 mt-0.5">${desc}</div>
+              </button>`;
+            }).join("")}
+          </div>
+
+          ${renderDrawer(
+            "porosity",
+            "15-Second Mist Test",
+            [
+              "Lightly mist a clean, product-free dry section with plain water.",
+              "If droplets bead up on the surface, it's <strong>Low</strong>; if they sink in right away, it's <strong>High</strong>."
+            ],
+            SVG_MIST,
+            "Why not the water-glass float test? Surface tension, natural oils, and strand thickness often make high-porosity hair float—mist + history is much more reliable."
+          )}
+        `;
+      } else if (s === 6) {
+        const styleOpts = [
+          ["wash_and_go", "Wash & Go / Down Curly"],
+          ["twist_braid_out", "Twist-out / Braid-out"],
+          ["ponytail_puff_bun", "Ponytail / Puff / Sleek Bun"],
+          ["silk_press_blowout", "Silk Press / Blowout"],
+          ["protective_style", "Protective Styles (Braids, Twists, Locs)"]
+        ];
+        const climateOpts = [
+          ["humid", "Humid (frizz-prone)"],
+          ["dry", "Dry / Arid"],
+          ["balanced", "Balanced / Mild"]
+        ];
+        const waterOpts = [
+          ["hard_water", "Hard water (mineral buildup)"],
+          ["soft_normal", "Normal / Soft water"],
+          ["not_sure", "Not sure"]
+        ];
+        body.innerHTML = `
+          <h2 class="text-xl font-bold text-slate-900 mb-1">How You Wear Your Hair &amp; What You Already Own</h2>
+          <p class="text-sm text-slate-600 mb-4">We'll build around your go-to styles and check your current products so you know what to keep using and what to flag.</p>
+
+          <div class="mb-5">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">How do you wear your hair most often? (multi-select)</label>
+            <div class="flex flex-wrap gap-2">
+              ${styleOpts.map(([val, lbl]) => {
+                const active = hs.typical_styles.includes(val);
+                return `<button type="button" data-toggle-style="${val}" class="px-3 py-1.5 rounded-xl text-xs font-medium border transition ${active ? "bg-teal-700 text-white border-teal-700" : "bg-white text-slate-700 border-slate-200 hover:border-teal-400"}">${lbl}</button>`;
+              }).join("")}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
+            <div class="p-3 rounded-xl border border-slate-200">
+              <div class="flex justify-between text-xs font-medium text-slate-700 mb-1.5">
+                <span>Wash cadence</span>
+                <span class="text-teal-800 font-semibold">Every ${state.wash_cycle_days}d</span>
+              </div>
+              <input id="range-wash" type="range" min="2" max="21" value="${state.wash_cycle_days}" class="w-full accent-teal-700" />
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Local Climate / Air</label>
+              <div class="flex flex-wrap gap-1.5">
+                ${climateOpts.map(([val, lbl]) => {
+                  const active = hs.climate === val;
+                  return `<button type="button" data-set-climate="${val}" class="px-2.5 py-1 rounded-lg text-[11px] font-medium border transition ${active ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-700 border-slate-200"}">${lbl}</button>`;
+                }).join("")}
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Shower Water</label>
+              <div class="flex flex-wrap gap-1.5">
+                ${waterOpts.map(([val, lbl]) => {
+                  const active = hs.water_type === val;
+                  return `<button type="button" data-set-water="${val}" class="px-2.5 py-1 rounded-lg text-[11px] font-medium border transition ${active ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-700 border-slate-200"}">${lbl}</button>`;
+                }).join("")}
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-4 border-t border-slate-100">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">What products do you already have?</label>
+            <p class="text-xs text-slate-500 mb-3">Add products from your shower or cabinet—we'll mark what fits your hair and flag anything that works against your goals.</p>
+
+            <div class="relative mb-3">
+              <div class="flex gap-2">
+                <input id="inp-prod-name" type="text" autocomplete="off" placeholder="Search products (e.g., Olaplex, Mielle, Shea, Eco Style, Cécred...)" class="flex-1 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-600" />
+                <button id="btn-add-prod" type="button" data-add-custom-prod="1" class="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-900 text-white hover:bg-slate-800 transition shrink-0">
+                  + Add
+                </button>
+              </div>
+              <div id="prod-autocomplete" class="hidden absolute left-0 right-0 top-full mt-1 z-20 bg-white border border-slate-200 rounded-xl shadow-lg max-h-56 overflow-y-auto divide-y divide-slate-100"></div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5 mb-3">
+              <span class="text-[11px] text-slate-400 mr-1">Quick examples:</span>
+              ${QUICK_EXAMPLES.map(ex => {
+                const onShelf = state.product_shelf.some(x => x.product_id === ex.product_id);
+                return `<button type="button" data-quick-add="${ex.product_id}" class="px-2.5 py-1 rounded-full text-[11px] border transition ${onShelf ? "bg-teal-50 border-teal-300 text-teal-800" : "bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300"}">${onShelf ? "✓ " : "+ "}${ex.name}</button>`;
+              }).join("")}
+            </div>
+
+            <div class="space-y-2">
+              ${state.product_shelf.length ? state.product_shelf.map(item => {
+                const ev = evaluateShelfItem(item);
+                const isKeep = ev.fit === "keep";
+                return `<div class="p-3 rounded-xl border ${isKeep ? "border-emerald-200 bg-emerald-50/40" : "border-amber-200 bg-amber-50/50"} flex items-start justify-between gap-3">
+                  <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="text-xs font-semibold text-slate-900">${escapeHtml(item.name)}</span>
+                      <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${isKeep ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-900"}">${isKeep ? "Keep using" : "Flagged"}</span>
+                    </div>
+                    <div class="text-[11px] text-slate-600 mt-1">${ev.reason}</div>
+                  </div>
+                  <button type="button" data-remove-prod="${item.product_id}" class="text-xs text-slate-400 hover:text-rose-600 font-medium px-1.5 py-0.5 shrink-0" title="Remove">✕</button>
+                </div>`;
+              }).join("") : `<p class="text-xs text-slate-400 italic">No products added yet. Add one above to see live compatibility checks.</p>`}
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    // ---------- SIMULATED AI COACH ENGINE ----------
+    function handleCoachMessage(rawText) {
+      const msg = rawText.trim();
+      if (!msg) return;
+      state.chatMessages.push({ role: "user", text: msg, badge: null, productCard: null });
+
+      const q = msg.toLowerCase();
+      const hc = state.user_profile.hair_characteristics;
+      const hs = state.user_profile.history_and_state;
+      const shelf = state.product_shelf;
+      let reply = "";
+      let badge = null;
+      let productCard = null;
+
+      const washMatch = q.match(/every\s+(\d{1,2})\s*day|wash\s+(?:cycle|day).*?(\d{1,2})/);
+      if (washMatch) {
+        const days = Math.min(21, Math.max(2, Number(washMatch[1] || washMatch[2])));
+        state.wash_cycle_days = days;
+        badge = `Routine updated: ${days}-day wash cycle`;
+        reply = `Updated your wash cycle to every ${days} days. Your routine steps and JSON profile now reflect that cadence.`;
+      } else if (q.includes("silk press") || q.includes("flat iron") || q.includes("blowout") || q.includes("heat")) {
+        if (!hs.typical_styles.includes("silk_press_blowout")) {
+          hs.typical_styles.push("silk_press_blowout");
+        }
+        const hasHeat = shelf.some(x => x.key_actives_tags.includes("heat_protection"));
+        badge = hasHeat ? "Routine updated: Heat protection step added" : "Conflict flagged: Heat protectant missing";
+        if (hasHeat) {
+          reply = `Added a Silk Press / Blowout step to your routine. Since you already have a heat protectant on your shelf, apply it on damp sections before blow-drying and keep flat-iron heat conservative for ${hc.strand_width} strands.`;
+        } else {
+          reply = `I've added a Heat Protect step to your routine, but you don't have a heat protectant on your shelf yet. For ${hc.strand_width} ${hc.curl_pattern} hair, use a lightweight thermal mist rather than a heavy oil before pressing.`;
+          productCard = {
+            name: "Color Wow Dream Coat Supernatural Spray",
+            note: "Lightweight thermal & anti-humidity shield",
+            disclosure: "Paid link"
+          };
+        }
+      } else if (q.includes("shea butter") || q.includes("butter") || q.includes("mielle") || q.includes("oil")) {
+        if (hc.strand_width === "fine") {
+          badge = "Conflict flagged: Too heavy for fine strands";
+          reply = `Skip raw heavy butters on your length—for fine ${hc.curl_pattern} hair, heavy occlusives sit on top of the strand, cause buildup, and weigh down definition. Stick to water-based leave-ins or a light mist instead.`;
+          productCard = {
+            name: "Mizani 25 Miracle Milk Leave-In",
+            note: "Lightweight moisture without heavy butter buildup",
+            disclosure: "Paid link"
+          };
+        } else {
+          reply = `With ${hc.strand_width} strands and ${hc.porosity} porosity, a small amount of rich cream or oil on damp ends can help seal moisture—just keep it off your scalp and pair it with your monthly clarifying wash.`;
+        }
+      } else if (q.includes("brittle") || q.includes("stiff") || q.includes("dry") || q.includes("protein")) {
+        state.moistureFocus = true;
+        badge = "Routine updated: Paused protein, switched to moisture-first";
+        reply = `Stiff or snapping strands usually mean too much protein relative to moisture—especially on ${hc.porosity}-porosity or ${hc.strand_width} hair. I've switched your treatment step to a pure moisture mask for the next few wash days.`;
+      } else if (q.includes("braid") || q.includes("twist") || q.includes("protective")) {
+        if (!hs.typical_styles.includes("protective_style")) {
+          hs.typical_styles.push("protective_style");
+        }
+        badge = "Routine updated: Protective style care added";
+        reply = `Added a Protective Style scalp-cleanse and misting step to your routine. Keep braids or twists in for 4–6 weeks max and focus cleanser along your parts.`;
+      } else {
+        const { conflicts } = buildRoutineAndConflicts();
+        reply = `Based on your ${hc.strand_width} ${hc.curl_pattern} (${hc.porosity} porosity) profile and ${shelf.length} shelf product(s), I'm currently tracking ${conflicts.length} alerts. Try asking about a specific product, "silk press", "brittle hair", or "wash every 10 days".`;
+      }
+
+      state.chatMessages.push({ role: "assistant", text: reply, badge, productCard });
+      renderAll();
+    }
+
+    // ---------- UNIFIED APP RENDERER ----------
+    function renderHub() {
+      const p = state.user_profile;
+      const hc = p.hair_characteristics;
+      const hs = p.history_and_state;
+      const { routine_plan, conflicts } = buildRoutineAndConflicts();
+
+      // Profile summary bar
+      const badges = [
+        `${hc.curl_pattern} (${hc.curl_confidence})`,
+        `${hc.strand_width} strands`,
+        `${hc.density} density`,
+        `${hc.porosity} porosity`,
+        hs.water_type === "hard_water" ? "hard water" : (hs.water_type === "soft_normal" ? "soft water" : "water: unsure")
+      ];
+      document.getElementById("hub-profile-bar").innerHTML = `
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold text-slate-900 mr-1">Your Hair Profile:</span>
+          ${badges.map(b => `<span class="px-2.5 py-1 rounded-full text-[11px] font-medium bg-teal-50 text-teal-900 border border-teal-200">${escapeHtml(b)}</span>`).join("")}
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-900 border border-amber-200">🔥 ${state.streak}-Wash Streak</span>
+          <button type="button" id="btn-edit-survey" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 transition">
+            Edit Survey
+          </button>
+        </div>
+      `;
+
+      // Toggle sub-tabs
+      const subRoutine = document.getElementById("hub-sub-routine");
+      const subProgress = document.getElementById("hub-sub-progress");
+      const btnSubR = document.getElementById("subtab-routine");
+      const btnSubP = document.getElementById("subtab-progress");
+      if (state.hubSubTab === "routine") {
+        subRoutine.classList.remove("hidden");
+        subProgress.classList.add("hidden");
+        btnSubR.className = "px-4 py-2 text-xs font-semibold rounded-xl bg-teal-700 text-white transition";
+        btnSubP.className = "px-4 py-2 text-xs font-semibold rounded-xl bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition";
+      } else {
+        subRoutine.classList.add("hidden");
+        subProgress.classList.remove("hidden");
+        btnSubP.className = "px-4 py-2 text-xs font-semibold rounded-xl bg-teal-700 text-white transition";
+        btnSubR.className = "px-4 py-2 text-xs font-semibold rounded-xl bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition";
+      }
+
+      // Routine & Conflicts column
+      const conflictHtml = conflicts.length
+        ? conflicts.map(c => {
+            const cls = c.severity === "alert"
+              ? "bg-rose-50 border-rose-200 text-rose-900"
+              : c.severity === "warning"
+                ? "bg-amber-50 border-amber-200 text-amber-900"
+                : "bg-sky-50 border-sky-200 text-sky-900";
+            return `<div class="p-3.5 rounded-xl border ${cls}">
+              <div class="font-semibold text-xs">${escapeHtml(c.title)}</div>
+              <div class="text-xs opacity-90 mt-0.5">${escapeHtml(c.detail)}</div>
+            </div>`;
+          }).join("")
+        : `<div class="p-3.5 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-900 text-xs">No shelf or profile conflicts detected—your products fit your goals.</div>`;
+
+      const allOpen = routine_plan.steps.length > 0 && routine_plan.steps.every(st => state.openRoutineSteps[st.step_id]);
+
+      const stepsHtml = routine_plan.steps.map(st => {
+        const prod = state.product_shelf.find(x => x.product_id === st.assigned_product_id);
+        const isOpen = !!state.openRoutineSteps[st.step_id];
+        const detailsList = (st.detailed_instructions || []).map((line, i) =>
+          `<li class="text-xs text-slate-600 leading-relaxed"><span class="text-teal-700 font-semibold mr-1.5">${i + 1}.</span>${escapeHtml(line)}</li>`
+        ).join("");
+        return `<div class="p-4 rounded-xl bg-white border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <span class="font-bold text-slate-900 text-sm">${st.step_order}. ${escapeHtml(st.phase.replace(/_/g, " ").toUpperCase())}</span>
+            <span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">${escapeHtml(st.cadence.replace(/_/g, " "))}</span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-700">${escapeHtml(st.action)}</p>
+          <div class="mt-2 text-xs font-medium ${prod ? "text-teal-700" : "text-slate-400"}">
+            ${prod ? `Using: ${escapeHtml(prod.name)}` : "No matching product on shelf yet"}
+          </div>
+          ${st.stylist_alternative ? `<div class="mt-1 text-[11px] text-slate-500">Stylist option: ${escapeHtml(st.stylist_alternative)}</div>` : ""}
+          <button type="button" data-toggle-step-detail="${st.step_id}" class="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 hover:text-teal-900 transition">
+            <span>${isOpen ? "Hide step-by-step details" : "View step-by-step details"}</span>
+            <span>${isOpen ? "▴" : "▾"}</span>
+          </button>
+          ${isOpen ? `
+            <div class="mt-3 pt-3 border-t border-slate-100 space-y-2">
+              ${st.why_for_your_hair ? `<p class="text-xs text-slate-500 italic">Why: ${escapeHtml(st.why_for_your_hair)}</p>` : ""}
+              <ul class="space-y-1.5">${detailsList}</ul>
+            </div>
+          ` : ""}
+        </div>`;
+      }).join("");
+
+      const shelfHtml = state.product_shelf.map(item => {
+        const ev = evaluateShelfItem(item);
+        const isKeep = ev.fit === "keep";
+        return `<div class="p-3 rounded-xl border ${isKeep ? "border-emerald-200 bg-emerald-50/40" : "border-amber-200 bg-amber-50/50"} flex items-start justify-between gap-3">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-semibold text-slate-900">${escapeHtml(item.name)}</span>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${isKeep ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-900"}">${isKeep ? "Keep using" : "Flagged"}</span>
+            </div>
+            <div class="text-[11px] text-slate-600 mt-1">${escapeHtml(ev.reason)}</div>
+          </div>
+          <button type="button" data-hub-remove-prod="${item.product_id}" class="text-xs text-slate-400 hover:text-rose-600 font-medium px-1.5 py-0.5 shrink-0" title="Remove">✕</button>
+        </div>`;
+      }).join("");
+
+      document.getElementById("hub-routine-col").innerHTML = `
+        <div class="space-y-2.5">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500">Alerts &amp; Compatibility (${conflicts.length})</h2>
+          ${conflictHtml}
+        </div>
+
+        <div class="space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500">Your Wash-Day Routine (${routine_plan.wash_cycle_days}-day cycle)</h2>
+            <button type="button" data-toggle-all-steps="${allOpen ? "close" : "open"}" class="text-xs font-semibold text-teal-700 hover:text-teal-900 transition">
+              ${allOpen ? "Collapse all" : "Expand all steps"}
+            </button>
+          </div>
+          ${stepsHtml}
+        </div>
+
+        <div class="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500">Your Bathroom Shelf (${state.product_shelf.length})</h2>
+            <button type="button" id="btn-hub-edit-shelf" class="text-xs font-semibold text-teal-700 hover:text-teal-900 transition">+ Add products</button>
+          </div>
+          <div class="space-y-2">
+            ${shelfHtml || `<p class="text-xs text-slate-400 italic">No products added yet.</p>`}
+          </div>
+        </div>
+      `;
+
+      // AI Coach Chat Panel
+      const prompts = [
+        "I'm getting a silk press this weekend",
+        "Should I buy Raw Shea Butter?",
+        "My hair feels stiff and brittle lately",
+        "Wash every 10 days"
+      ];
+      const msgsHtml = state.chatMessages.map(m => {
+        if (m.role === "user") {
+          return `<div class="flex justify-end mb-2.5">
+            <div class="max-w-[85%] px-3 py-2 rounded-2xl rounded-br-sm bg-teal-700 text-white text-xs">${escapeHtml(m.text)}</div>
+          </div>`;
+        }
+        return `<div class="flex justify-start mb-2.5">
+          <div class="max-w-[92%] px-3 py-2.5 rounded-2xl rounded-bl-sm bg-slate-800 border border-slate-700 text-slate-200 text-xs space-y-2">
+            ${m.badge ? `<div class="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30">${escapeHtml(m.badge)}</div>` : ""}
+            <p class="leading-relaxed">${escapeHtml(m.text)}</p>
+            ${m.productCard ? `
+              <div class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-700 flex items-center justify-between gap-2">
+                <div>
+                  <div class="font-semibold text-white text-[11px]">${escapeHtml(m.productCard.name)}</div>
+                  <div class="text-[10px] text-slate-400">${escapeHtml(m.productCard.note)}</div>
+                </div>
+                <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-800 text-teal-300 border border-slate-700 shrink-0">${escapeHtml(m.productCard.disclosure)}</span>
+              </div>
+            ` : ""}
+          </div>
+        </div>`;
+      }).join("");
+
+      document.getElementById("hub-chat-panel").innerHTML = `
+        <div class="space-y-3">
+          <div class="flex flex-wrap gap-1.5">
+            ${prompts.map(pr => `<button type="button" data-coach-prompt="${escapeHtml(pr)}" class="px-2.5 py-1 rounded-full text-[11px] bg-slate-800 text-teal-300 border border-slate-700 hover:bg-slate-700 transition text-left">${escapeHtml(pr)}</button>`).join("")}
+          </div>
+          <div id="chat-scroll" class="space-y-1 max-h-[46vh] overflow-y-auto pr-1">${msgsHtml}</div>
+          <div class="flex gap-2 pt-2 border-t border-slate-800">
+            <input id="inp-coach-chat" type="text" placeholder="Ask about a product or routine change..." class="flex-1 px-3 py-2 text-xs rounded-xl bg-slate-800 border border-slate-700 text-white placeholder-slate-400 focus:outline-none focus:border-teal-500" />
+            <button type="button" data-send-coach="1" class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-teal-600 text-white hover:bg-teal-500 transition shrink-0">Send</button>
+          </div>
+        </div>
+      `;
+
+      const sc = document.getElementById("chat-scroll");
+      if (sc) sc.scrollTop = sc.scrollHeight;
+    }
+
+    function createSampleProgressImage(label, dateStr, score, bgHex, accentHex) {
+      const c = document.createElement("canvas");
+      c.width = 640;
+      c.height = 480;
+      const ctx = c.getContext("2d");
+      const grad = ctx.createLinearGradient(0, 0, 640, 480);
+      grad.addColorStop(0, bgHex);
+      grad.addColorStop(1, accentHex);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 640, 480);
+
+      // Decorative hair curl silhouette
+      ctx.strokeStyle = "rgba(255,255,255,0.22)";
+      ctx.lineWidth = 10;
+      for (let i = 0; i < 6; i++) {
+        ctx.beginPath();
+        ctx.arc(320 + (i - 2.5) * 48, 220, 70 + i * 8, 0.2, Math.PI * 1.3);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "bold 36px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(label, 320, 215);
+
+      ctx.font = "500 20px Inter, sans-serif";
+      ctx.fillStyle = "rgba(255,255,255,0.9)";
+      ctx.fillText(dateStr + " · Good Hair Day: " + score + "/5 ★", 320, 260);
+      return c.toDataURL("image/png");
+    }
+
+    function seedSamplePhotos() {
+      state.progressPhotos = [
+        {
+          id: "ph_1",
+          date: "2026-10-24",
+          caption: "Baseline — Trim & Clarify Reset",
+          score: 4,
+          dataUrl: createSampleProgressImage("Week 1: Baseline", "Oct 24, 2026", 4, "#0F766E", "#134E4A")
+        },
+        {
+          id: "ph_2",
+          date: "2026-11-15",
+          caption: "Week 4 — Less breakage on detangle",
+          score: 4,
+          dataUrl: createSampleProgressImage("Week 4: Hydration", "Nov 15, 2026", 4, "#0369A1", "#0C4A6E")
+        },
+        {
+          id: "ph_3",
+          date: "2026-12-02",
+          caption: "Week 7 — Soft, defined 4a coils",
+          score: 5,
+          dataUrl: createSampleProgressImage("Week 7: Length Retention", "Dec 2, 2026", 5, "#115E59", "#042F2E")
+        }
+      ];
+      renderAll();
+      showToast("Added 3 sample progress photos");
+    }
+
+    function renderProgressHub() {
+      const el = document.getElementById("hub-sub-progress");
+      const logs = state.recent_outcome_logs;
+      const avgScore = logs.length
+        ? (logs.reduce((sum, l) => sum + Number(l.good_hair_day_score || 0), 0) / logs.length).toFixed(1)
+        : "—";
+
+      const badges = [
+        { title: "First Wash Logged", unlocked: state.recent_outcome_logs.length >= 1, icon: "💧" },
+        { title: "3-Wash Streak", unlocked: state.streak >= 3, icon: "🔥" },
+        { title: "Visual Timeline", unlocked: state.progressPhotos.length >= 1, icon: "📸" },
+        { title: "5-Star Hair Day", unlocked: state.recent_outcome_logs.some(l => l.good_hair_day_score === 5), icon: "✨" }
+      ];
+
+      const feelTags = ["Soft & defined", "Zero breakage", "Feels dry", "Too heavy / buildup"];
+
+      el.innerHTML = `
+        <!-- Top Gamification Row -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm">
+            <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Wash-Day Streak</div>
+            <div class="mt-2 flex items-baseline gap-2">
+              <span class="text-3xl font-bold text-slate-900">🔥 ${state.streak}</span>
+              <span class="text-xs text-slate-500">wash cycles in a row</span>
+            </div>
+            <p class="mt-2 text-xs text-teal-700 font-medium">Next wash due in ${state.wash_cycle_days} days</p>
+          </div>
+
+          <div class="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm">
+            <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Good Hair Day Avg</div>
+            <div class="mt-2 flex items-baseline gap-2">
+              <span class="text-3xl font-bold text-slate-900">${avgScore}</span>
+              <span class="text-xs text-amber-600 font-semibold">/ 5 ★</span>
+            </div>
+            <p class="mt-2 text-xs text-slate-500">Across ${logs.length} logged wash day(s) · ${state.progressPhotos.length} photo(s)</p>
+          </div>
+
+          <div class="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm">
+            <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5">Milestones</div>
+            <div class="grid grid-cols-2 gap-2">
+              ${badges.map(b => `
+                <div class="px-2.5 py-2 rounded-xl border text-[11px] font-medium flex items-center gap-1.5 ${b.unlocked ? "bg-teal-50 border-teal-200 text-teal-900" : "bg-slate-50 border-slate-200 text-slate-400"}">
+                  <span>${b.icon}</span>
+                  <span class="truncate">${b.title}</span>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        </div>
+
+        <!-- Check-In + Photo Upload & Video Row -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <!-- Left: Log Wash Day (+50 XP) -->
+          <div class="lg:col-span-5 p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-4">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Log Today's Wash Day</h3>
+              <p class="text-xs text-slate-500 mt-0.5">Track how your hair responded so the AI Coach learns what works best.</p>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">Good Hair Day Rating</label>
+              <div class="flex gap-1.5">
+                ${[1, 2, 3, 4, 5].map(n => `
+                  <button type="button" data-set-score="${n}" class="w-9 h-9 rounded-xl border text-sm font-semibold transition ${state.checkinScore >= n ? "bg-amber-400 border-amber-500 text-slate-900" : "bg-white border-slate-200 text-slate-400"}">★</button>
+                `).join("")}
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">How did your hair feel?</label>
+              <div class="flex flex-wrap gap-1.5">
+                ${feelTags.map(tag => {
+                  const active = state.checkinTags.includes(tag);
+                  return `<button type="button" data-toggle-feel="${tag}" class="px-3 py-1.5 rounded-full text-xs font-medium border transition ${active ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-700 border-slate-200"}">${tag}</button>`;
+                }).join("")}
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">Optional Progress Photo</label>
+              <input id="inp-checkin-photo" type="file" accept="image/*" class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-teal-50 file:text-teal-800 hover:file:bg-teal-100" />
+            </div>
+
+            <button type="button" id="btn-log-wash" class="w-full py-2.5 rounded-xl bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800 transition">
+              Save Wash-Day Check-In
+            </button>
+
+            <div class="pt-3 border-t border-slate-100">
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Recent Logs (${state.recent_outcome_logs.length})</div>
+              <div class="space-y-1.5 max-h-40 overflow-y-auto">
+                ${state.recent_outcome_logs.slice().reverse().map(l => `
+                  <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-xs flex items-center justify-between gap-2">
+                    <div>
+                      <span class="font-semibold text-slate-800">${escapeHtml(l.date)}</span>
+                      <span class="text-slate-500 ml-1.5">${escapeHtml(l.notes)}</span>
+                    </div>
+                    <span class="font-semibold text-amber-600 shrink-0">${l.good_hair_day_score}/5 ★</span>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Visual Progress Gallery & Progress Video Maker -->
+          <div class="lg:col-span-7 p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base font-bold text-slate-900">Visual Progress Gallery &amp; Video</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Upload progress pics over time and turn them into a shareable timelapse.</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" id="btn-seed-photos" class="px-3 py-1.5 rounded-xl text-xs font-medium border border-slate-200 text-slate-700 hover:bg-slate-50 transition">
+                  + Add Sample Pics
+                </button>
+                <label class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 transition cursor-pointer">
+                  Upload Pics
+                  <input id="inp-gallery-photos" type="file" accept="image/*" multiple class="hidden" />
+                </label>
+              </div>
+            </div>
+
+            ${state.progressPhotos.length ? `
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                ${state.progressPhotos.map(ph => `
+                  <div class="rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
+                    <img src="${ph.dataUrl}" alt="${escapeHtml(ph.caption)}" class="w-full h-32 object-cover" />
+                    <div class="p-2">
+                      <div class="text-[11px] font-semibold text-slate-900 truncate">${escapeHtml(ph.date)}</div>
+                      <div class="text-[10px] text-slate-500 truncate">${escapeHtml(ph.caption)}</div>
+                    </div>
+                  </div>
+                `).join("")}
+              </div>
+
+              <!-- Progress Video Generator -->
+              <div class="p-4 rounded-2xl bg-slate-900 text-white space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div class="text-xs font-semibold text-teal-300">Progress Video Studio</div>
+                    <div class="text-[11px] text-slate-400">Combines ${state.progressPhotos.length} photos with dates &amp; streak overlays</div>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <button type="button" id="btn-make-video" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-teal-600 text-white hover:bg-teal-500 transition">
+                      ▶ Create Progress Video
+                    </button>
+                    ${state.videoUrl ? `<a href="${state.videoUrl}" download="hair-progress-video.webm" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 border border-slate-700 text-emerald-300 hover:bg-slate-700 transition">Download .webm</a>` : ""}
+                  </div>
+                </div>
+                <canvas id="progress-video-canvas" width="640" height="360" class="w-full rounded-xl bg-slate-950 border border-slate-800"></canvas>
+              </div>
+            ` : `
+              <div class="p-8 rounded-2xl border-2 border-dashed border-slate-200 text-center space-y-2">
+                <p class="text-sm font-semibold text-slate-700">No progress photos yet</p>
+                <p class="text-xs text-slate-500">Upload photos from your device or click <strong>+ Add Sample Pics</strong> to preview the timeline &amp; progress video generator.</p>
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function playProgressVideo() {
+      const canvas = document.getElementById("progress-video-canvas");
+      if (!canvas || !state.progressPhotos.length) return;
+      const ctx = canvas.getContext("2d");
+      const photos = state.progressPhotos;
+
+      // Load Image objects first
+      const loaded = [];
+      let count = 0;
+      photos.forEach((ph, idx) => {
+        const img = new Image();
+        img.onload = () => {
+          loaded[idx] = { img, ph };
+          count++;
+          if (count === photos.length) startRender(loaded);
+        };
+        img.src = ph.dataUrl;
+      });
+
+      function startRender(items) {
+        let recorder = null;
+        const chunks = [];
+        try {
+          if (canvas.captureStream && typeof MediaRecorder !== "undefined") {
+            const stream = canvas.captureStream(30);
+            recorder = new MediaRecorder(stream, { mimeType: "video/webm" });
+            recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+            recorder.onstop = () => {
+              const blob = new Blob(chunks, { type: "video/webm" });
+              state.videoUrl = URL.createObjectURL(blob);
+              renderProgressHub();
+              showToast("Progress video ready to download!");
+            };
+            recorder.start();
+          }
+        } catch (err) {
+          recorder = null;
+        }
+
+        const frameMs = 1500;
+        const totalMs = items.length * frameMs;
+        const start = performance.now();
+
+        function drawFrame(now) {
+          const elapsed = now - start;
+          const idx = Math.min(items.length - 1, Math.floor(elapsed / frameMs));
+          const { img, ph } = items[idx];
+
+          ctx.fillStyle = "#0F172A";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          // Cover-fit image
+          const scale = Math.max(canvas.width / img.width, canvas.height / img.height);
+          const w = img.width * scale;
+          const h = img.height * scale;
+          ctx.drawImage(img, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+
+          // Bottom gradient overlay
+          const g = ctx.createLinearGradient(0, 240, 0, 360);
+          g.addColorStop(0, "rgba(15,23,42,0)");
+          g.addColorStop(1, "rgba(15,23,42,0.88)");
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 240, canvas.width, 120);
+
+          ctx.fillStyle = "#FFFFFF";
+          ctx.font = "bold 20px Inter, sans-serif";
+          ctx.textAlign = "left";
+          ctx.fillText(ph.caption || "Wash Day Progress", 24, 315);
+
+          ctx.fillStyle = "#5EEAD4";
+          ctx.font = "600 13px Inter, sans-serif";
+          ctx.fillText(`${ph.date} · 🔥 ${state.streak}-Wash Streak`, 24, 338);
+
+          if (elapsed < totalMs) {
+            requestAnimationFrame(drawFrame);
+          } else if (recorder && recorder.state === "recording") {
+            recorder.stop();
+          }
+        }
+        requestAnimationFrame(drawFrame);
+      }
+    }
+
+    function renderJsonModal() {
+      const jsonStr = JSON.stringify(getExportJSON(), null, 2);
+      document.getElementById("json-modal-body").innerHTML = `<pre class="whitespace-pre-wrap break-words text-emerald-300">${escapeHtml(jsonStr)}</pre>`;
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.remove("hidden");
+      setTimeout(() => t.classList.add("hidden"), 2200);
+    }
+
+    function renderAll() {
+      const vSurvey = document.getElementById("view-survey");
+      const vHub = document.getElementById("view-hub");
+      const btnSwitch = document.getElementById("btn-view-switch");
+
+      if (state.viewMode === "survey") {
+        vSurvey.classList.remove("hidden");
+        vHub.classList.add("hidden");
+        btnSwitch.textContent = "Skip to Routine Hub";
+        renderSurveyStep();
+      } else {
+        vSurvey.classList.add("hidden");
+        vHub.classList.remove("hidden");
+        btnSwitch.textContent = "Back to Survey";
+        renderHub();
+        if (state.hubSubTab === "progress") renderProgressHub();
+      }
+      renderJsonModal();
+    }
+
+    // ---------- EVENT DELEGATION ----------
+    document.getElementById("survey-body").addEventListener("click", (e) => {
+      const t = e.target.closest("button");
+      if (!t) return;
+
+      if (t.dataset.drawerToggle) {
+        const id = t.dataset.drawerToggle;
+        state.openDrawers[id] = !state.openDrawers[id];
+        renderSurveyStep();
+        return;
+      }
+      if (t.dataset.toggleGoal) {
+        const val = t.dataset.toggleGoal;
+        const arr = state.user_profile.goals_and_flags.primary_goals;
+        const idx = arr.indexOf(val);
+        if (idx >= 0 && arr.length > 1) arr.splice(idx, 1);
+        else if (idx < 0) arr.push(val);
+        renderAll();
+        return;
+      }
+      if (t.dataset.toggleConcern) {
+        const val = t.dataset.toggleConcern;
+        const arr = state.user_profile.goals_and_flags.concerns;
+        const idx = arr.indexOf(val);
+        if (idx >= 0) arr.splice(idx, 1);
+        else arr.push(val);
+        state.user_profile.goals_and_flags.medical_red_flags = arr.includes("shedding_scalp_pain");
+        renderAll();
+        return;
+      }
+      if (t.dataset.setCurl) {
+        state.user_profile.hair_characteristics.curl_pattern = t.dataset.setCurl;
+        renderAll();
+        return;
+      }
+      if (t.dataset.setWidth) {
+        state.user_profile.hair_characteristics.strand_width = t.dataset.setWidth;
+        renderAll();
+        return;
+      }
+      if (t.dataset.setDensity) {
+        state.user_profile.hair_characteristics.density = t.dataset.setDensity;
+        renderAll();
+        return;
+      }
+      if (t.dataset.toggleChem) {
+        const val = t.dataset.toggleChem;
+        let arr = state.user_profile.history_and_state.chemical_history;
+        if (val === "none") {
+          arr = ["none"];
+        } else {
+          arr = arr.filter(x => x !== "none");
+          if (arr.includes(val)) arr = arr.filter(x => x !== val);
+          else arr.push(val);
+          if (!arr.length) arr = ["none"];
+        }
+        state.user_profile.history_and_state.chemical_history = arr;
+        renderAll();
+        return;
+      }
+      if (t.dataset.setPorosity) {
+        state.user_profile.hair_characteristics.porosity = t.dataset.setPorosity;
+        renderAll();
+        return;
+      }
+      if (t.dataset.toggleStyle) {
+        const val = t.dataset.toggleStyle;
+        const arr = state.user_profile.history_and_state.typical_styles;
+        const idx = arr.indexOf(val);
+        if (idx >= 0 && arr.length > 1) arr.splice(idx, 1);
+        else if (idx < 0) arr.push(val);
+        renderAll();
+        return;
+      }
+      if (t.dataset.setClimate) {
+        state.user_profile.history_and_state.climate = t.dataset.setClimate;
+        renderAll();
+        return;
+      }
+      if (t.dataset.setWater) {
+        state.user_profile.history_and_state.water_type = t.dataset.setWater;
+        renderAll();
+        return;
+      }
+      if (t.dataset.selectSearchProd) {
+        const id = t.dataset.selectSearchProd;
+        const item = SEARCH_CATALOG.find(x => x.product_id === id);
+        if (item && !state.product_shelf.some(x => x.product_id === id)) {
+          state.product_shelf.push(makeProduct(item.product_id, item.name, item.category));
+        }
+        renderAll();
+        return;
+      }
+      if (t.dataset.addCustomProd) {
+        const inp = document.getElementById("inp-prod-name");
+        const name = (inp ? inp.value.trim() : "");
+        if (!name) {
+          showToast("Type a product name first");
+          return;
+        }
+        const cat = inferCategoryFromName(name);
+        state.product_shelf.push(makeProduct("prod_" + Date.now(), name, cat));
+        renderAll();
+        return;
+      }
+      if (t.dataset.quickAdd) {
+        const id = t.dataset.quickAdd;
+        const exists = state.product_shelf.some(x => x.product_id === id);
+        if (exists) {
+          state.product_shelf = state.product_shelf.filter(x => x.product_id !== id);
+        } else {
+          const ex = QUICK_EXAMPLES.find(x => x.product_id === id);
+          if (ex) state.product_shelf.push(makeProduct(ex.product_id, ex.name, ex.category));
+        }
+        renderAll();
+        return;
+      }
+      if (t.dataset.removeProd) {
+        const id = t.dataset.removeProd;
+        state.product_shelf = state.product_shelf.filter(x => x.product_id !== id);
+        renderAll();
+      }
+    });
+
+    document.getElementById("survey-body").addEventListener("change", (e) => {
+      if (e.target.id === "chk-curl-est") {
+        state.user_profile.hair_characteristics.curl_confidence = e.target.checked ? "estimated" : "confirmed";
+        renderJsonModal();
+      }
+    });
+
+    document.getElementById("survey-body").addEventListener("input", (e) => {
+      if (e.target.id === "range-wash") {
+        state.wash_cycle_days = Number(e.target.value);
+        renderAll();
+        return;
+      }
+      if (e.target.id === "inp-prod-name") {
+        const q = e.target.value.trim().toLowerCase();
+        const box = document.getElementById("prod-autocomplete");
+        if (!box) return;
+        if (!q) {
+          box.classList.add("hidden");
+          box.innerHTML = "";
+          return;
+        }
+        const matches = SEARCH_CATALOG.filter(x => x.name.toLowerCase().includes(q));
+        let html = matches.map(m => {
+          const added = state.product_shelf.some(x => x.product_id === m.product_id);
+          const typeLabel = (PRODUCT_TYPES[m.category] || {}).label || m.category;
+          return `<button type="button" data-select-search-prod="${m.product_id}" class="w-full px-3.5 py-2.5 text-left hover:bg-teal-50 transition flex items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-semibold text-slate-900">${escapeHtml(m.name)}</div>
+              <div class="text-[11px] text-slate-500">${typeLabel}</div>
+            </div>
+            <span class="text-[11px] font-medium ${added ? "text-teal-700" : "text-slate-400"}">${added ? "On shelf" : "+ Select"}</span>
+          </button>`;
+        }).join("");
+        html += `<button type="button" data-add-custom-prod="1" class="w-full px-3.5 py-2.5 text-left bg-slate-50 hover:bg-slate-100 transition text-xs font-medium text-teal-800">
+          + Add "${escapeHtml(e.target.value.trim())}" as custom product
+        </button>`;
+        box.innerHTML = html;
+        box.classList.remove("hidden");
+      }
+    });
+
+    document.getElementById("step-pills").addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (btn && btn.dataset.gotoStep) {
+        state.currentStep = Number(btn.dataset.gotoStep);
+        renderSurveyStep();
+      }
+    });
+
+    document.getElementById("btn-prev").addEventListener("click", () => {
+      if (state.currentStep > 1) {
+        state.currentStep--;
+        renderSurveyStep();
+      }
+    });
+
+    document.getElementById("btn-next").addEventListener("click", () => {
+      if (state.currentStep < 6) {
+        state.currentStep++;
+        renderSurveyStep();
+      } else {
+        state.viewMode = "hub";
+        renderAll();
+        showToast("Routine & AI Coach ready!");
+      }
+    });
+
+    document.getElementById("btn-view-switch").addEventListener("click", () => {
+      state.viewMode = (state.viewMode === "survey") ? "hub" : "survey";
+      renderAll();
+    });
+
+    document.getElementById("view-hub").addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      if (btn.id === "btn-edit-survey") {
+        state.viewMode = "survey";
+        state.currentStep = 1;
+        renderAll();
+        return;
+      }
+      if (btn.id === "btn-hub-edit-shelf") {
+        state.viewMode = "survey";
+        state.currentStep = 6;
+        renderAll();
+        return;
+      }
+      if (btn.dataset.hubRemoveProd) {
+        const id = btn.dataset.hubRemoveProd;
+        state.product_shelf = state.product_shelf.filter(x => x.product_id !== id);
+        renderAll();
+        return;
+      }
+      if (btn.dataset.toggleStepDetail) {
+        const id = btn.dataset.toggleStepDetail;
+        state.openRoutineSteps[id] = !state.openRoutineSteps[id];
+        renderHub();
+        return;
+      }
+      if (btn.dataset.toggleAllSteps) {
+        const open = btn.dataset.toggleAllSteps === "open";
+        const { routine_plan } = buildRoutineAndConflicts();
+        routine_plan.steps.forEach(st => {
+          state.openRoutineSteps[st.step_id] = open;
+        });
+        renderHub();
+        return;
+      }
+      if (btn.dataset.coachPrompt) {
+        handleCoachMessage(btn.dataset.coachPrompt);
+        return;
+      }
+      if (btn.dataset.sendCoach) {
+        const inp = document.getElementById("inp-coach-chat");
+        if (inp) handleCoachMessage(inp.value);
+      }
+    });
+
+    document.getElementById("subtab-routine").addEventListener("click", () => {
+      state.hubSubTab = "routine";
+      renderAll();
+    });
+
+    document.getElementById("subtab-progress").addEventListener("click", () => {
+      state.hubSubTab = "progress";
+      renderAll();
+    });
+
+    document.getElementById("hub-sub-progress").addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      if (btn.dataset.setScore) {
+        state.checkinScore = Number(btn.dataset.setScore);
+        renderProgressHub();
+        return;
+      }
+      if (btn.dataset.toggleFeel) {
+        const tag = btn.dataset.toggleFeel;
+        const idx = state.checkinTags.indexOf(tag);
+        if (idx >= 0) state.checkinTags.splice(idx, 1);
+        else state.checkinTags.push(tag);
+        renderProgressHub();
+        return;
+      }
+      if (btn.id === "btn-log-wash") {
+        const fileInp = document.getElementById("inp-checkin-photo");
+        const today = new Date().toISOString().slice(0, 10);
+        const notes = state.checkinTags.length ? state.checkinTags.join(", ") : "Wash day logged";
+        state.recent_outcome_logs.push({
+          date: today,
+          products_used: state.product_shelf.map(x => x.product_id),
+          good_hair_day_score: state.checkinScore,
+          notes
+        });
+        state.streak += 1;
+
+        const finishLog = () => {
+          try { if (typeof confetti === "function") confetti({ particleCount: 70, spread: 60, origin: { y: 0.7 } }); } catch (err) {}
+          renderAll();
+          showToast(`Wash day logged! 🔥 ${state.streak}-wash streak`);
+        };
+
+        if (fileInp && fileInp.files && fileInp.files[0]) {
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            state.progressPhotos.push({
+              id: "ph_" + Date.now(),
+              date: today,
+              caption: notes,
+              score: state.checkinScore,
+              dataUrl: ev.target.result
+            });
+            finishLog();
+          };
+          reader.readAsDataURL(fileInp.files[0]);
+        } else {
+          finishLog();
+        }
+        return;
+      }
+      if (btn.id === "btn-seed-photos") {
+        seedSamplePhotos();
+        return;
+      }
+      if (btn.id === "btn-make-video") {
+        playProgressVideo();
+      }
+    });
+
+    document.getElementById("hub-sub-progress").addEventListener("change", (e) => {
+      if (e.target.id === "inp-gallery-photos" && e.target.files && e.target.files.length) {
+        const files = Array.from(e.target.files);
+        const today = new Date().toISOString().slice(0, 10);
+        let done = 0;
+        files.forEach((f) => {
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            state.progressPhotos.push({
+              id: "ph_" + Date.now() + "_" + done,
+              date: today,
+              caption: f.name.replace(/\.[^.]+$/, ""),
+              score: state.checkinScore,
+              dataUrl: ev.target.result
+            });
+            done++;
+            if (done === files.length) {
+              renderAll();
+              showToast(`Uploaded ${files.length} photo(s) to your timeline`);
+            }
+          };
+          reader.readAsDataURL(f);
+        });
+      }
+    });
+
+    document.getElementById("view-hub").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && e.target.id === "inp-coach-chat") {
+        e.preventDefault();
+        handleCoachMessage(e.target.value);
+      }
+    });
+
+    document.getElementById("btn-dev-json").addEventListener("click", () => {
+      document.getElementById("json-modal").classList.remove("hidden");
+    });
+
+    document.getElementById("btn-close-json").addEventListener("click", () => {
+      document.getElementById("json-modal").classList.add("hidden");
+    });
+
+    document.getElementById("btn-copy").addEventListener("click", () => {
+      const text = JSON.stringify(getExportJSON(), null, 2);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast("Copied JSON profile to clipboard")).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    });
+
+    function fallbackCopy(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast("Copied JSON profile to clipboard");
+      } catch (err) {
+        showToast("Could not copy automatically");
+      }
+      document.body.removeChild(ta);
+    }
+
+    document.getElementById("btn-preset").addEventListener("click", () => {
+      state = createDefaultState();
+      state.user_profile.hair_characteristics.curl_confidence = "confirmed";
+      state.product_shelf = [
+        makeProduct(QUICK_EXAMPLES[0].product_id, QUICK_EXAMPLES[0].name, QUICK_EXAMPLES[0].category),
+        makeProduct(QUICK_EXAMPLES[1].product_id, QUICK_EXAMPLES[1].name, QUICK_EXAMPLES[1].category),
+        makeProduct(QUICK_EXAMPLES[2].product_id, QUICK_EXAMPLES[2].name, QUICK_EXAMPLES[2].category)
+      ];
+      state.viewMode = "hub";
+      renderAll();
+      showToast("Loaded Fine 4a + Raw Shea Butter sample in Routine Hub");
+    });
+
+    document.getElementById("btn-reset").addEventListener("click", () => {
+      state = createDefaultState();
+      renderAll();
+      showToast("Survey reset");
+    });
+
+    // Init
+    renderAll();
+  </script>
+</body>
+</html>
